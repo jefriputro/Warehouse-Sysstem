@@ -1,0 +1,17 @@
+# Konfigurasi deploy Netlify untuk aplikasi Next.js (App Router + Server Actions).
+# Runtime Next.js Netlify (@netlify/plugin-nextjs) dipasang otomatis oleh Netlify
+# saat mendeteksi proyek Next.js, jadi tidak perlu dideklarasikan manual.
+
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  # Next.js 16 memerlukan Node.js 20.9+; pakai versi LTS yang didukung Netlify.
+  NODE_VERSION = "22"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
