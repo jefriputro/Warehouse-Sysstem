@@ -1,7 +1,7 @@
 import { query } from "@/lib/db";
 import { fmtInt, todayISO } from "@/lib/format";
 import { getCapacityConfig } from "@/lib/queries";
-import { WhuDailyForm, type WhuFormRow } from "@/components/WhuDailyForm";
+import { WhuDailyForm, type WhuFormRow, type PlanInMap } from "@/components/WhuDailyForm";
 import { CapacityEditor } from "@/components/CapacityEditor";
 import { pctClass } from "@/components/Stat";
 import { AnimatedPct } from "@/components/AnimatedPct";
@@ -62,6 +62,58 @@ export default async function WhuPage({ searchParams }: { searchParams: Promise<
 
   const capacities = await getCapacityConfig();
 
+  // Plan In dihitung otomatis dari tabel incoming untuk tanggal ini, lalu dipetakan
+  // ke lokasi WHU. Angka di belakang koma dihitung 1 (CEIL) per tanggal.
+  const planInRows = await query<{
+    location_code: string;
+    skl: string | null;
+    lokal: string | null;
+    imp: string | null;
+    lansir: string | null;
+  }>(
+    `WITH mapped AS (
+       SELECT CASE
+                WHEN i.wh = 'SC' THEN 'E42'
+                WHEN i.wh = 'PL' THEN 'F11'
+                WHEN i.wh = 'CT' AND i.d_f = 'DRY' THEN 'DRY_AB'
+                WHEN i.wh = 'CT' AND i.d_f = 'FRZ' THEN 'CS1'
+                WHEN i.wh = 'CT' AND i.d_f IN ('CHILL','CHIL','AC') THEN 'COKLAT'
+              END AS location_code,
+              CASE
+                WHEN i.note = 'SKL' THEN 'skl'
+                WHEN i.note = 'LOKAL' THEN 'lokal'
+                WHEN i.note IN ('IMPORT','IMPOR') THEN 'import'
+                WHEN i.note = 'LANSIR' THEN 'lansir'
+              END AS cat,
+              i.jumlah_pallet
+         FROM incoming i
+        WHERE i.date = $1
+     )
+     SELECT location_code,
+            CEIL(SUM(jumlah_pallet) FILTER (WHERE cat = 'skl'))::float8    AS skl,
+            CEIL(SUM(jumlah_pallet) FILTER (WHERE cat = 'lokal'))::float8  AS lokal,
+            CEIL(SUM(jumlah_pallet) FILTER (WHERE cat = 'import'))::float8 AS imp,
+            CEIL(SUM(jumlah_pallet) FILTER (WHERE cat = 'lansir'))::float8 AS lansir
+       FROM mapped
+      WHERE location_code IS NOT NULL AND cat IS NOT NULL
+      GROUP BY location_code`,
+    [date],
+  );
+  // Lokasi WHU yang menerima Plan In otomatis (hasil pemetaan incoming di atas).
+  const MAPPED_LOCATIONS = ["DRY_AB", "CS1", "COKLAT", "E42", "F11"];
+  const planIn: PlanInMap = {};
+  for (const loc of MAPPED_LOCATIONS) {
+    planIn[loc] = { plan_in_skl: 0, plan_in_lokal: 0, plan_in_import: 0, plan_in_lansir: 0 };
+  }
+  for (const r of planInRows) {
+    planIn[r.location_code] = {
+      plan_in_skl: r.skl === null ? 0 : Number(r.skl),
+      plan_in_lokal: r.lokal === null ? 0 : Number(r.lokal),
+      plan_in_import: r.imp === null ? 0 : Number(r.imp),
+      plan_in_lansir: r.lansir === null ? 0 : Number(r.lansir),
+    };
+  }
+
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
@@ -104,7 +156,7 @@ export default async function WhuPage({ searchParams }: { searchParams: Promise<
         })}
       </section>
 
-      <WhuDailyForm date={date} rows={rows} />
+      <WhuDailyForm date={date} rows={rows} planIn={planIn} />
 
       <CapacityEditor rows={capacities} />
     </div>

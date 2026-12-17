@@ -285,7 +285,7 @@ textarea {
 }
 
 /* ===== Warna grup kolom tabel Daily Input WHU =====
-   Tiap grup (In Loc & Kapasitas, Plan In, Plan Out, Palet) diberi warna
+   Tiap grup (Kapasitas, Plan In, Plan Out, Palet) diberi warna
    berbeda agar mudah dibedakan, dengan varian untuk tema gelap. */
 .tbl .grp-inloc {
   background: #e8f1ff;

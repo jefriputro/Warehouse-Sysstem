@@ -45,3 +45,23 @@ export async function addIncomingBulk(rows: IncomingInput[]) {
   }
   revalidatePath("/incoming");
 }
+
+/**
+ * Isi Qty/Palet untuk SEMUA baris incoming dengan code tertentu (item yang belum
+ * terdaftar), lalu hitung ulang jumlah palet = Qty ÷ Qty per Palet.
+ */
+export async function fillIncomingQtyPerPallet(code: string, qtyPerPallet: number) {
+  if (!Number.isFinite(qtyPerPallet) || qtyPerPallet <= 0) {
+    throw new Error("Item per Palet harus angka lebih dari 0");
+  }
+  const res = await pool.query(
+    `UPDATE incoming
+        SET qty_per_pallet = $2,
+            jumlah_pallet = CASE WHEN qty IS NULL THEN NULL ELSE qty / $2 END
+      WHERE code = $1`,
+    [code, qtyPerPallet],
+  );
+  revalidatePath("/incoming");
+  revalidatePath("/recap");
+  return { count: res.rowCount ?? 0 };
+}

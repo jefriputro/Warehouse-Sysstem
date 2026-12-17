@@ -58,3 +58,23 @@ export async function addOutgoingBulk(rows: OutgoingInput[]) {
   }
   revalidatePath("/outgoing");
 }
+
+/**
+ * Isi Qty/Palet untuk SEMUA baris outgoing dengan inventory_id tertentu (item yang
+ * belum terdaftar), lalu hitung ulang jumlah palet = Ship Qty ÷ Qty per Palet.
+ */
+export async function fillOutgoingQtyPerPallet(inventoryId: string, qtyPerPallet: number) {
+  if (!Number.isFinite(qtyPerPallet) || qtyPerPallet <= 0) {
+    throw new Error("Qty per Palet harus angka lebih dari 0");
+  }
+  const res = await pool.query(
+    `UPDATE outgoing
+        SET qty_per_pallet = $2,
+            qty_pallet = CASE WHEN ship_qty IS NULL THEN NULL ELSE ship_qty / $2 END
+      WHERE inventory_id = $1`,
+    [inventoryId, qtyPerPallet],
+  );
+  revalidatePath("/outgoing");
+  revalidatePath("/recap");
+  return { count: res.rowCount ?? 0 };
+}

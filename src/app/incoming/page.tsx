@@ -3,7 +3,8 @@ import { fmt, fmtInt, resolvePeriod, todayISO, type PeriodMode } from "@/lib/for
 import { getFieldHelp } from "@/lib/queries";
 import { PeriodFilter } from "@/components/PeriodFilter";
 import { IncomingForm } from "@/components/IncomingForm";
-import { Info } from "@/components/Tooltip";
+import { IncomingUnregistered, type UnregItem } from "@/components/IncomingUnregistered";
+import { Info, Warn } from "@/components/Tooltip";
 
 type SP = Record<string, string | string[] | undefined>;
 const s = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -34,10 +35,11 @@ export default async function IncomingPage({ searchParams }: { searchParams: Pro
   );
   const t = totalsRows[0] ?? { n: "0", qty: null, palet_real: null, palet_ceil: null, unreg: "0" };
 
-  const perDay = await query<{ date: string; n: string; palet_real: string | null; palet_ceil: string | null }>(
+  const perDay = await query<{ date: string; n: string; palet_real: string | null; palet_ceil: string | null; na: string }>(
     `SELECT to_char(date,'YYYY-MM-DD') AS date, COUNT(*) AS n,
             SUM(jumlah_pallet) AS palet_real,
-            SUM(CASE WHEN jumlah_pallet IS NULL THEN 0 ELSE CEIL(jumlah_pallet) END) AS palet_ceil
+            SUM(CASE WHEN jumlah_pallet IS NULL THEN 0 ELSE CEIL(jumlah_pallet) END) AS palet_ceil,
+            COUNT(*) FILTER (WHERE jumlah_pallet IS NULL) AS na
        FROM incoming WHERE date BETWEEN $1 AND $2
       GROUP BY date ORDER BY date DESC`,
     [period.from, period.to],
@@ -68,6 +70,33 @@ export default async function IncomingPage({ searchParams }: { searchParams: Pro
   const whOptions = [...new Set(opts.map((o) => o.wh).filter(Boolean))] as string[];
   const noteOptions = [...new Set(opts.map((o) => o.note).filter(Boolean))] as string[];
   const dfOptions = [...new Set(opts.map((o) => o.d_f).filter(Boolean))] as string[];
+
+  // Daftar SELURUH item belum terdaftar (Qty/Palet kosong) — tanpa filter tanggal.
+  const unregRows = await query<{
+    code: string;
+    description: string | null;
+    baris: string;
+    qty: string | null;
+    first_date: string;
+    last_date: string;
+  }>(
+    `SELECT code,
+            MIN(description) AS description,
+            COUNT(*) AS baris,
+            SUM(qty) AS qty,
+            to_char(MIN(date),'YYYY-MM-DD') AS first_date,
+            to_char(MAX(date),'YYYY-MM-DD') AS last_date
+       FROM incoming WHERE qty_per_pallet IS NULL
+      GROUP BY code ORDER BY COUNT(*) DESC, code`,
+  );
+  const unregItems: UnregItem[] = unregRows.map((u) => ({
+    code: u.code,
+    description: u.description,
+    baris: Number(u.baris),
+    qty: Number(u.qty ?? 0),
+    first_date: u.first_date,
+    last_date: u.last_date,
+  }));
 
   const unreg = Number(t.unreg);
   const realSum = Number(t.palet_real ?? 0);
@@ -102,12 +131,18 @@ export default async function IncomingPage({ searchParams }: { searchParams: Pro
           <div className="text-2xl font-bold">{fmtInt(ceilSum)}</div>
           <div className="text-[11px] text-slate-500">real: {fmt(realSum, 3)}</div>
         </div>
-        <div className={`card p-4 ${unreg > 0 ? "ring-1 ring-amber-300" : ""}`}>
-          <div className="text-xs font-semibold text-slate-500">Item Belum Terdaftar</div>
+        <div className={`card p-4 ${unregItems.length > 0 ? "ring-1 ring-amber-300" : ""}`}>
+          <div className="flex items-center text-xs font-semibold text-slate-500">
+            Item Belum Terdaftar
+            {unregItems.length > 0 && (
+              <Warn text="Ada item yang Qty/Palet-nya N/A (belum ada di database), jadi belum menambah Subtotal Palet. Buka daftarnya untuk mengisi Item/Palet; perhitungan otomatis ikut berubah." />
+            )}
+          </div>
           <div className="text-2xl font-bold">{fmtInt(unreg)}</div>
           <div className="text-[11px] text-slate-500">
-            {unreg > 0 ? "Item belom terdaftar di database" : "Semua item terdaftar"}
+            {unreg > 0 ? "baris belum terdaftar pada periode ini" : "Semua baris periode ini terdaftar"}
           </div>
+          <IncomingUnregistered items={unregItems} />
         </div>
       </section>
 
@@ -130,7 +165,14 @@ export default async function IncomingPage({ searchParams }: { searchParams: Pro
             <tbody>
               {perDay.map((d) => (
                 <tr key={d.date}>
-                  <td>{d.date}</td>
+                  <td>
+                    {d.date}
+                    {Number(d.na) > 0 && (
+                      <Warn
+                        text={`${d.na} baris pada tanggal ini Qty/Palet-nya masih N/A (belum ada di database), jadi belum menambah total palet hari ini.`}
+                      />
+                    )}
+                  </td>
                   <td className="text-right">{fmtInt(d.n)}</td>
                   <td className="text-right">{fmt(d.palet_real, 3)}</td>
                   <td className="text-right font-semibold">{fmtInt(d.palet_ceil)}</td>
@@ -153,6 +195,10 @@ export default async function IncomingPage({ searchParams }: { searchParams: Pro
           <h2 className="text-sm font-bold text-slate-800">
             Detail Barang Masuk {rows.length >= LIMIT && <span className="text-[11px] font-normal text-slate-400">(menampilkan {LIMIT} baris terbaru)</span>}
           </h2>
+          <p className="text-[11px] text-slate-500">
+            Baris bertanda <span className="font-bold text-amber-600">!</span> = Qty/Palet atau jumlah paletnya N/A (belum ada di
+            database), jadi belum ikut dihitung ke total palet.
+          </p>
         </div>
         <div className="max-h-[60vh] overflow-auto">
           <table className="tbl">
@@ -191,10 +237,15 @@ export default async function IncomingPage({ searchParams }: { searchParams: Pro
             </thead>
             <tbody>
               {rows.map((r) => {
-                const unregistered = r.qty_per_pallet === null && r.jumlah_pallet === null;
+                const incomplete = r.jumlah_pallet === null;
                 return (
-                  <tr key={r.id} className={unregistered ? "bg-amber-50" : ""}>
-                    <td>{r.date}</td>
+                  <tr key={r.id} className={incomplete ? "bg-amber-50" : ""}>
+                    <td>
+                      {r.date}
+                      {incomplete && (
+                        <Warn text="Qty/Palet atau jumlah palet masih N/A (belum ada di database). Baris ini tidak menambah total palet; total otomatis berubah setelah Qty/Palet dilengkapi." />
+                      )}
+                    </td>
                     <td>{r.po}</td>
                     <td className="font-mono text-xs">{r.code}</td>
                     <td className="max-w-[280px] truncate" title={r.description ?? ""}>

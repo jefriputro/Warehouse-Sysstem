@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { addIncomingBulk, type IncomingInput } from "@/app/incoming/actions";
-import { Info } from "@/components/Tooltip";
+import { Info, Warn } from "@/components/Tooltip";
 
 /** Urutan kolom persis seperti header sheet Incoming di Excel. */
 const HEADERS = [
@@ -224,9 +224,10 @@ export function IncomingForm({
                         ))}
                         <td className="text-right text-xs">
                           {pl === null ? (
-                            <span className="text-amber-600" title="Item belom terdaftar di database">
-                              N/A
-                            </span>
+                            <>
+                              <span className="text-amber-600">N/A</span>
+                              <Warn text="Qty/Palet kosong atau N/A — item belum ada di database, jadi palet baris ini belum bisa dihitung. Total otomatis berubah setelah Qty/Palet dilengkapi." />
+                            </>
                           ) : (
                             <>
                               {pl.toFixed(3)}
