@@ -1,6 +1,6 @@
 import { query } from "@/lib/db";
 import { fmt, fmtInt, resolvePeriod, todayISO, type PeriodMode } from "@/lib/format";
-import { getFieldHelp } from "@/lib/queries";
+import { getFieldHelp, getLastIncomingDate } from "@/lib/queries";
 import { PeriodFilter } from "@/components/PeriodFilter";
 import { IncomingForm } from "@/components/IncomingForm";
 import { IncomingUnregistered, type UnregItem } from "@/components/IncomingUnregistered";
@@ -14,7 +14,7 @@ const LIMIT = 500;
 export default async function IncomingPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   const mode = (s(sp.mode) ?? "daily") as PeriodMode;
-  const anchor = s(sp.anchor) ?? todayISO();
+  const anchor = s(sp.anchor) ?? (await getLastIncomingDate()) ?? todayISO();
   const period = resolvePeriod(mode, anchor, s(sp.from), s(sp.to));
   const help = await getFieldHelp("Incoming");
 

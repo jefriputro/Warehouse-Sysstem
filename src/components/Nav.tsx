@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ThemeToggle } from "@/components/theme";
+import { WibClock } from "@/components/WibClock";
 
 const items: { href: string; label: string; desc: string }[] = [
   { href: "/", label: "Dashboard", desc: "Kapasitas & Summary" },
@@ -55,6 +56,9 @@ export function Nav() {
       {/* Sidebar — desktop */}
       <aside className="hidden md:flex md:flex-col w-60 shrink-0 bg-slate-900 text-slate-200 sticky top-0 h-screen">
         <div className="px-5 py-5 border-b border-slate-800">{BRAND}</div>
+        <div className="border-b border-slate-800 px-4 py-3">
+          <WibClock />
+        </div>
         <nav className="flex-1 overflow-y-auto p-3 space-y-1">{renderItems()}</nav>
         <div className="border-t border-slate-800 p-3">
           <ThemeToggle />
@@ -68,6 +72,7 @@ export function Nav() {
       <header className="md:hidden sticky top-0 z-40 flex h-14 items-center justify-between bg-slate-900 px-4 text-slate-100 shadow-md">
         <div className="leading-tight">{BRAND}</div>
         <div className="flex items-center gap-2">
+          <WibClock compact />
           <ThemeToggle compact />
           <button
             type="button"

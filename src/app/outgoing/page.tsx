@@ -1,6 +1,6 @@
 import { query } from "@/lib/db";
 import { fmt, fmtInt, resolvePeriod, todayISO, type PeriodMode } from "@/lib/format";
-import { getFieldHelp } from "@/lib/queries";
+import { getFieldHelp, getLastOutgoingDate } from "@/lib/queries";
 import { PeriodFilter } from "@/components/PeriodFilter";
 import { OutgoingForm } from "@/components/OutgoingForm";
 import { OutgoingUnregistered, type UnregItem } from "@/components/OutgoingUnregistered";
@@ -13,7 +13,7 @@ const LIMIT = 500;
 export default async function OutgoingPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   const mode = (s(sp.mode) ?? "daily") as PeriodMode;
-  const anchor = s(sp.anchor) ?? todayISO();
+  const anchor = s(sp.anchor) ?? (await getLastOutgoingDate()) ?? todayISO();
   const period = resolvePeriod(mode, anchor, s(sp.from), s(sp.to));
   const help = await getFieldHelp("Outgoing");
 
@@ -128,41 +128,6 @@ export default async function OutgoingPage({ searchParams }: { searchParams: Pro
             {unreg > 0 ? "baris belum terdaftar pada periode ini" : "Semua baris periode ini terdaftar"}
           </div>
           <OutgoingUnregistered items={unregItems} />
-        </div>
-      </section>
-
-      <section className="card overflow-hidden">
-        <div className="border-b border-slate-100 px-5 py-3">
-          <h2 className="text-sm font-bold text-slate-800">Total Order Qty &amp; Ship Qty per UOM</h2>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="tbl">
-          <thead>
-            <tr>
-              <th>UOM</th>
-              <th className="text-right">Baris</th>
-              <th className="text-right">Order Qty</th>
-              <th className="text-right">Ship Qty</th>
-            </tr>
-          </thead>
-          <tbody>
-            {byUom.map((r) => (
-              <tr key={r.uom ?? "-"}>
-                <td className="font-semibold">{r.uom ?? "-"}</td>
-                <td className="text-right">{fmtInt(r.n)}</td>
-                <td className="text-right">{fmt(r.o, 0)}</td>
-                <td className="text-right">{fmt(r.sh, 0)}</td>
-              </tr>
-            ))}
-            {!byUom.length && (
-              <tr>
-                <td colSpan={4} className="p-4 text-center text-slate-400">
-                  Tidak ada data pada periode ini.
-                </td>
-              </tr>
-            )}
-          </tbody>
-          </table>
         </div>
       </section>
 

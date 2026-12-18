@@ -130,6 +130,16 @@ body {
       padding: 0.35rem 0.45rem;
     }
   }
+
+  /* Versi sangat rapat (kartu panel gudang): muat tanpa geser kiri-kanan.
+     Spesifisitas dibuat lebih tinggi dari .tbl & media query di atas. */
+  .tbl.tbl-tight {
+    font-size: 0.75rem;
+  }
+  .tbl.tbl-tight th,
+  .tbl.tbl-tight td {
+    padding: 0.2rem 0.3rem;
+  }
 }
 
 /* Wadah tabel yang dapat digeser horizontal pada layar kecil */
@@ -285,31 +295,90 @@ textarea {
 }
 
 /* ===== Warna grup kolom tabel Daily Input WHU =====
-   Tiap grup (Kapasitas, Plan In, Plan Out, Palet) diberi warna
-   berbeda agar mudah dibedakan, dengan varian untuk tema gelap. */
+   Kapasitas, Plan In, Plan Out, dan Palet memakai satu keluarga warna pastel
+   dengan tingkat saturasi & kecerahan yang seragam (hanya hue yang berbeda),
+   agar tidak ada grup yang tampak lebih mencolok dari yang lain. */
 .tbl .grp-inloc {
-  background: #e8f1ff;
+  background: hsl(212 60% 93%);
 }
 .tbl .grp-planin {
-  background: #e6f8ef;
+  background: hsl(152 55% 92.5%);
 }
 .tbl .grp-planout {
-  background: #fdf2dd;
+  background: hsl(38 65% 92.5%);
 }
 .tbl .grp-palet {
-  background: #f0ebfd;
+  background: hsl(258 55% 93%);
 }
 [data-theme="dark"] .tbl .grp-inloc {
-  background: #1a3a68;
+  background: hsl(212 40% 22%);
 }
 [data-theme="dark"] .tbl .grp-planin {
-  background: #10422d;
+  background: hsl(152 35% 21.5%);
 }
 [data-theme="dark"] .tbl .grp-planout {
-  background: #4d3c12;
+  background: hsl(38 42% 21.5%);
 }
 [data-theme="dark"] .tbl .grp-palet {
-  background: #372c6e;
+  background: hsl(258 38% 23%);
+}
+
+/* ===== Kolom autofill =====
+   Menandai kolom yang nilainya terisi otomatis dari menu lain
+   (Plan In: SKL/Lokal/Import dari Incoming; Plan Out: Interbranch dari Outgoing).
+   Corak garis dibuat netral (abu) agar selaras dengan warna pastel grup mana pun. */
+.tbl th.auto-col,
+.tbl td.auto-col {
+  background-image: repeating-linear-gradient(
+    45deg,
+    rgba(100, 116, 139, 0.14) 0 5px,
+    rgba(100, 116, 139, 0) 5px 10px
+  );
+}
+[data-theme="dark"] .tbl th.auto-col,
+[data-theme="dark"] .tbl td.auto-col {
+  background-image: repeating-linear-gradient(
+    45deg,
+    rgba(203, 213, 225, 0.16) 0 5px,
+    rgba(203, 213, 225, 0) 5px 10px
+  );
+}
+
+/* ===== Kolom penanda (Gudang & Lokasi) tetap terlihat saat tabel digeser =====
+   Lebar kolom Gudang dipatok supaya offset kolom Lokasi (left) tetap presisi.
+   Header diberi z-index lebih tinggi agar tetap di atas header lain (sticky ke atas). */
+.tbl th.col-sticky,
+.tbl th.col-sticky-2 {
+  z-index: 20;
+}
+.tbl td.col-sticky,
+.tbl td.col-sticky-2 {
+  position: sticky;
+  z-index: 5;
+  background: var(--card);
+}
+.tbl th.col-sticky,
+.tbl td.col-sticky {
+  position: sticky;
+  left: 0;
+  width: 230px;
+  min-width: 230px;
+  max-width: 230px;
+  white-space: normal;
+}
+.tbl th.col-sticky-2,
+.tbl td.col-sticky-2 {
+  position: sticky;
+  left: 230px;
+  width: 96px;
+  min-width: 96px;
+  max-width: 96px;
+}
+.tbl th.col-sticky,
+.tbl th.col-sticky-2,
+.tbl td.col-sticky,
+.tbl td.col-sticky-2 {
+  box-shadow: inset -1px 0 0 var(--border);
 }
 
 /* ===== Recap Plan Incoming & Outgoing (Dashboard) =====

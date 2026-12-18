@@ -1,4 +1,5 @@
 import { query, queryOne } from "@/lib/db";
+import { getLastWhuDate } from "@/lib/queries";
 import {
   fmtInt,
   resolvePeriod,
@@ -7,9 +8,10 @@ import {
 } from "@/lib/format";
 import { PeriodFilter } from "@/components/PeriodFilter";
 import { AnimatedPct } from "@/components/AnimatedPct";
-import { WhuTrendChart, type TrendPoint } from "@/components/WhuTrendChart";
-import { RecapBarChart, type RecapDatum } from "@/components/RecapBarChart";
-import { SdaInOutChart, MiniBarChart, type BarDatum, type SdaGroup } from "@/components/PlanInOutCharts";
+import { WhuTrendChart, RecapBarChart, SdaInOutChart, MiniBarChart } from "@/components/LazyCharts";
+import type { TrendPoint } from "@/components/WhuTrendChart";
+import type { RecapDatum } from "@/components/RecapBarChart";
+import type { BarDatum, SdaGroup } from "@/components/PlanInOutCharts";
 import { Stat, pctClass } from "@/components/Stat";
 import { Info } from "@/components/Tooltip";
 
@@ -50,7 +52,7 @@ const GRP_ORDER = ["Dry", "Frozen", "AC", "Platinum", "SB3"];
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   const mode = (s(sp.mode) ?? "daily") as PeriodMode;
-  const anchor = s(sp.anchor) ?? todayISO();
+  const anchor = s(sp.anchor) ?? (await getLastWhuDate()) ?? todayISO();
   const period = resolvePeriod(mode, anchor, s(sp.from), s(sp.to));
 
   const series = await query<{ date: string; whu: string; cap: string | null }>(

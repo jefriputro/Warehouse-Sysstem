@@ -1,4 +1,5 @@
 import { query, queryOne } from "@/lib/db";
+import { getLastWhuDate } from "@/lib/queries";
 import {
   fmt,
   fmtInt,
@@ -9,11 +10,13 @@ import {
   type PeriodMode,
 } from "@/lib/format";
 import { PeriodFilter } from "@/components/PeriodFilter";
+import { AutoRefresh } from "@/components/AutoRefresh";
 import { AnimatedPct } from "@/components/AnimatedPct";
 import { pctClass } from "@/components/Stat";
 import { Info } from "@/components/Tooltip";
 import { MonthlyWhuPanels, whColor, whShort, type WhuPanel } from "@/components/MonthlyWhuPanels";
-import { MonthlyWhuChart, type WhuSeries, type WhuPoint } from "@/components/MonthlyWhuChart";
+import { MonthlyWhuChart } from "@/components/LazyCharts";
+import type { WhuSeries, WhuPoint } from "@/components/MonthlyWhuChart";
 
 type SP = Record<string, string | string[] | undefined>;
 const s = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -40,7 +43,7 @@ type RecapRow = {
 export default async function RecapPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   const mode = (s(sp.mode) ?? "monthly") as PeriodMode;
-  const anchor = s(sp.anchor) ?? todayISO();
+  const anchor = s(sp.anchor) ?? (await getLastWhuDate()) ?? todayISO();
   const period = resolvePeriod(mode, anchor, s(sp.from), s(sp.to));
 
   // 1) Total Incoming (barang masuk) pada periode
@@ -64,24 +67,36 @@ export default async function RecapPage({ searchParams }: { searchParams: Promis
     [period.from, period.to],
   );
 
-  // 3) Tanggal WHU terakhir dalam periode (snapshot kapasitas)
+  // 3) Tanggal WHU terakhir YANG BERISI DATA dalam periode (snapshot kapasitas).
+  //    Baris template kosong di akhir periode (mis. tanggal mendatang) tidak dihitung:
+  //    ditandai dengan floor & empty_loc yang masih NULL.
   const snap = await queryOne<{ date: string | null }>(
-    `SELECT to_char(MAX(date),'YYYY-MM-DD') AS date FROM whu_daily WHERE date BETWEEN $1 AND $2`,
+    `SELECT to_char(MAX(date),'YYYY-MM-DD') AS date
+       FROM whu_daily
+      WHERE date BETWEEN $1 AND $2
+        AND (floor IS NOT NULL OR empty_loc IS NOT NULL)`,
     [period.from, period.to],
   );
-  const snapDate = snap?.date ?? period.to;
+  const snapDate = snap?.date ?? null;
 
-  // 4) Ringkasan per kategori (Summary)
+  // 4) Ringkasan per kategori (snapshot) — memakai sumber yang sama dengan panel/grafik
+  //    (kapasitas dari capacity_config, WHU dari sheet "Whu") agar kedua tabel selalu konsisten.
   const summary = await query<{
-    category: string;
+    warehouse_code: string;
+    warehouse_name: string;
     total_pp: string | null;
     whu: string | null;
     sisa_loc: string | null;
     pct: string | null;
-    seq: number | null;
   }>(
-    `SELECT category, total_pp, whu, sisa_loc, pct, seq
-       FROM summary_daily WHERE date = $1 ORDER BY seq NULLS LAST, category`,
+    `SELECT warehouse_code, warehouse_name,
+            total_capacity AS total_pp, total_whu AS whu,
+            (total_capacity - total_whu) AS sisa_loc,
+            CASE WHEN COALESCE(total_capacity, 0) > 0
+                 THEN total_whu::numeric / total_capacity END AS pct
+       FROM v_warehouse_capacity
+      WHERE date = $1
+      ORDER BY sort_order NULLS LAST, warehouse_code`,
     [snapDate],
   );
 
@@ -105,7 +120,9 @@ export default async function RecapPage({ searchParams }: { searchParams: Promis
     [period.from, snapDate],
   );
 
-  // 5b) WHU harian per gudang sepanjang periode (untuk tampilan bulanan + rata-rata)
+  // 5b) WHU harian per gudang sepanjang periode (untuk tampilan bulanan + rata-rata).
+  //     Hanya tanggal yang berisi data nyata; baris template kosong (tanggal mendatang) diabaikan
+  //     agar rata-rata & tren tidak terdistorsi nilai 0.
   const whuDaily = await query<{
     date: string;
     warehouse_id: number;
@@ -115,11 +132,15 @@ export default async function RecapPage({ searchParams }: { searchParams: Promis
     total_capacity: string | null;
     total_whu: string | null;
   }>(
-    `SELECT to_char(date,'YYYY-MM-DD') AS date, warehouse_id, warehouse_code, warehouse_name, grp,
-            total_capacity, total_whu
-       FROM v_warehouse_capacity
-      WHERE date BETWEEN $1 AND $2
-      ORDER BY sort_order NULLS LAST, warehouse_id, date`,
+    `SELECT to_char(v.date,'YYYY-MM-DD') AS date, v.warehouse_id, v.warehouse_code, v.warehouse_name, v.grp,
+            v.total_capacity, v.total_whu
+       FROM v_warehouse_capacity v
+      WHERE v.date BETWEEN $1 AND $2
+        AND EXISTS (
+              SELECT 1 FROM whu_daily w
+               WHERE w.date = v.date AND (w.floor IS NOT NULL OR w.empty_loc IS NOT NULL)
+            )
+      ORDER BY v.sort_order NULLS LAST, v.warehouse_id, v.date`,
     [period.from, period.to],
   );
 
@@ -191,10 +212,13 @@ export default async function RecapPage({ searchParams }: { searchParams: Promis
           <h1 className="text-xl font-bold text-slate-900">Warehouse Condition Report — Laporan Kondisi Gudang</h1>
           <p className="text-sm text-slate-500">
             Ringkasan seluruh data gudang · <span className="font-medium text-slate-700">{period.label}</span>
-            {snap?.date ? ` · snapshot WHU ${fmtDate(snapDate)}` : ""}
+            {snapDate ? ` · snapshot WHU ${fmtDate(snapDate)}` : ""}
           </p>
         </div>
-        <PeriodFilter mode={mode} anchor={anchor} from={period.from} to={period.to} allowYearly />
+        <div className="flex flex-wrap items-center gap-3">
+          <AutoRefresh />
+          <PeriodFilter mode={mode} anchor={anchor} from={period.from} to={period.to} allowYearly />
+        </div>
       </header>
 
       {/* KPI utama */}
@@ -269,11 +293,12 @@ export default async function RecapPage({ searchParams }: { searchParams: Promis
             </thead>
             <tbody>
               {summary.map((r) => {
-                const p = r.pct === null ? null : Number(r.pct);
-                const ratio = p !== null && p > 1 ? p / 100 : p;
+                const ratio = r.pct === null ? null : Number(r.pct);
                 return (
-                  <tr key={r.category}>
-                    <td className="font-semibold text-slate-800">{r.category}</td>
+                  <tr key={r.warehouse_code}>
+                    <td className="font-semibold text-slate-800">
+                      {whShort(r.warehouse_code, r.warehouse_name)}
+                    </td>
                     <td className="text-right">{fmtInt(r.total_pp)}</td>
                     <td className="text-right">{fmtInt(r.whu)}</td>
                     <td className="text-right">{fmtInt(r.sisa_loc)}</td>

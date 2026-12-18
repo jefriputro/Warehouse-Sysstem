@@ -76,6 +76,7 @@ export async function saveWhuDaily(date: string, rows: WhuRowInput[]) {
   }
   revalidatePath("/whu");
   revalidatePath("/");
+  revalidatePath("/recap");
   return { ok: true, count: rows.length };
 }
 

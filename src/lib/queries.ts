@@ -1,4 +1,4 @@
-import { query } from "./db";
+import { query, queryOne } from "./db";
 
 export type Warehouse = {
   id: number;
@@ -65,4 +65,42 @@ export async function getFieldHelp(sheet: string) {
   const map: Record<string, string> = {};
   for (const r of rows) map[r.field] = r.help_text;
   return map;
+}
+
+/**
+ * Tanggal data terakhir yang benar-benar berisi input — dipakai sebagai
+ * nilai default filter tanggal/snapshot, menggantikan "hari ini".
+ * Baris template kosong (floor & empty_loc masih NULL) tidak dihitung.
+ */
+export async function getLastWhuDate(): Promise<string | null> {
+  const r = await queryOne<{ date: string | null }>(
+    `SELECT to_char(MAX(date),'YYYY-MM-DD') AS date
+       FROM whu_daily
+      WHERE floor IS NOT NULL OR empty_loc IS NOT NULL`,
+  );
+  return r?.date ?? null;
+}
+
+/** Tanggal data incoming terakhir. */
+export async function getLastIncomingDate(): Promise<string | null> {
+  const r = await queryOne<{ date: string | null }>(
+    `SELECT to_char(MAX(date),'YYYY-MM-DD') AS date FROM incoming`,
+  );
+  return r?.date ?? null;
+}
+
+/** Tanggal data outgoing terakhir. */
+export async function getLastOutgoingDate(): Promise<string | null> {
+  const r = await queryOne<{ date: string | null }>(
+    `SELECT to_char(MAX(date),'YYYY-MM-DD') AS date FROM outgoing`,
+  );
+  return r?.date ?? null;
+}
+
+/** Tanggal terakhir pada progres pengiriman SJ. */
+export async function getLastSjDate(): Promise<string | null> {
+  const r = await queryOne<{ date: string | null }>(
+    `SELECT to_char(MAX(tanggal),'YYYY-MM-DD') AS date FROM sj_progress`,
+  );
+  return r?.date ?? null;
 }

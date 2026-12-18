@@ -1,7 +1,9 @@
 import { query } from "@/lib/db";
-import { fmtInt, fmtDate, todayISO } from "@/lib/format";
+import { fmtDate, todayISO } from "@/lib/format";
 import { ItemSummaryPaster } from "@/components/ItemSummaryPaster";
-import { TopItemsChart, type TopItemGroup } from "@/components/TopItemsChart";
+import { ItemSummaryTable } from "@/components/ItemSummaryTable";
+import { TopItemsChart } from "@/components/LazyCharts";
+import type { TopItemGroup } from "@/components/TopItemsChart";
 import { DateJump } from "@/components/DateJump";
 
 type SP = Record<string, string | string[] | undefined>;
@@ -84,65 +86,18 @@ export default async function ItemSummaryPage({ searchParams }: { searchParams: 
         <TopItemsChart key={date} groups={chartGroups} />
       </section>
 
-      {/* Dua tabel berdampingan per baris (mirip susunan Excel) */}
+      {/* Dua tabel berdampingan per baris (mirip susunan Excel); tiap tabel bisa diedit */}
       <section className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-        {warehouses.map((w) => {
-          const rows = byWh.get(w.id) ?? [];
-          return (
-            <div key={w.id} className="overflow-hidden rounded-lg border border-slate-300 bg-white">
-              <div
-                className="flex flex-wrap items-center justify-center gap-x-2 px-3 py-1.5 text-center text-xs font-bold uppercase tracking-wide text-white"
-                style={{ background: headerBg(w.name) }}
-              >
-                <span>{w.name}</span>
-                <span className="text-[10px] font-normal opacity-85">{rows.length} item</span>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-xs">
-                  <thead>
-                    <tr className="bg-slate-100 text-slate-700">
-                      <th className="w-8 border border-slate-300 px-1.5 py-1 text-center font-semibold">No</th>
-                      <th className="border border-slate-300 px-1.5 py-1 text-left font-semibold">Code</th>
-                      <th className="border border-slate-300 px-1.5 py-1 text-left font-semibold">Desc</th>
-                      <th className="whitespace-nowrap border border-slate-300 px-1.5 py-1 text-right font-semibold">
-                        Qty
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((r) => (
-                      <tr key={r.id} className="even:bg-slate-50">
-                        <td className="border border-slate-300 px-1.5 py-1 text-center text-slate-500">
-                          {r.rank_no}
-                        </td>
-                        <td className="border border-slate-300 px-1.5 py-1 font-mono">{r.code}</td>
-                        <td
-                          className="max-w-[320px] truncate border border-slate-300 px-1.5 py-1"
-                          title={r.description ?? ""}
-                        >
-                          {r.description}
-                        </td>
-                        <td className="border border-slate-300 px-1.5 py-1 text-right font-medium tabular-nums">
-                          {fmtInt(r.qty)}
-                        </td>
-                      </tr>
-                    ))}
-                    {!rows.length && (
-                      <tr>
-                        <td
-                          colSpan={4}
-                          className="border border-slate-300 px-1.5 py-2 text-center text-[11px] text-slate-400"
-                        >
-                          Belum ada data untuk tanggal ini.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          );
-        })}
+        {warehouses.map((w) => (
+          <ItemSummaryTable
+            key={w.id}
+            date={date}
+            warehouseId={w.id}
+            warehouseName={w.name}
+            headerColor={headerBg(w.name)}
+            rows={byWh.get(w.id) ?? []}
+          />
+        ))}
       </section>
     </div>
   );

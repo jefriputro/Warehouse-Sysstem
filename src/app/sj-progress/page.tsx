@@ -1,5 +1,6 @@
 import { query } from "@/lib/db";
 import { fmtDate, todayISO } from "@/lib/format";
+import { getLastSjDate } from "@/lib/queries";
 import { SjOcrUploader } from "@/components/SjOcrUploader";
 import { SjTerbitToggle, SjDeleteRow } from "@/components/SjProgressControls";
 import { SjKendaraanCard, type SjFileMeta } from "@/components/SjKendaraanCard";
@@ -34,7 +35,7 @@ type Group = {
 
 export default async function SjProgressPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
-  const tanggal = s(sp.date) ?? todayISO();
+  const tanggal = s(sp.date) ?? (await getLastSjDate()) ?? todayISO();
 
   const [dates, rows, files] = await Promise.all([
     query<{ tanggal: string }>(

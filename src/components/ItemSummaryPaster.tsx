@@ -7,7 +7,7 @@ import { Info } from "@/components/Tooltip";
 type Wh = { id: number; name: string; code: string };
 
 /** Urai teks tempelan dari Excel menjadi baris item. */
-function parsePaste(text: string): ItemRow[] {
+export function parsePaste(text: string): ItemRow[] {
   const out: ItemRow[] = [];
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();

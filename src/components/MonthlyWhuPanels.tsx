@@ -71,7 +71,7 @@ const weekKey = (iso: string) => {
   return d.toISOString().slice(0, 10);
 };
 
-const FOOT_CLS = "sticky bottom-0 z-10 px-2 py-2 font-bold";
+const FOOT_CLS = "sticky bottom-0 z-10 px-1 py-1.5 font-bold";
 const FOOT_NUM = FOOT_CLS + " text-right";
 
 /** Kartu ringkas satu gudang: baris harian + baris rata-rata. */
@@ -80,7 +80,7 @@ function PanelCard({ panel }: { panel: WhuPanel }) {
   let prevWeek: string | null = null;
 
   return (
-    <div className="card flex flex-col overflow-hidden">
+    <div className="card flex min-w-0 flex-col overflow-hidden">
       {/* Header berwarna per gudang */}
       <div
         className="px-3 py-2 text-white"
@@ -103,14 +103,14 @@ function PanelCard({ panel }: { panel: WhuPanel }) {
 
       {/* Tabel harian + rata-rata */}
       <div className="max-h-[560px] overflow-auto">
-        <table className="tbl">
+        <table className="tbl tbl-tight">
           <thead>
             <tr>
-              <th>Tanggal</th>
-              <th className="text-right">PP</th>
-              <th className="text-right">WHU</th>
-              <th className="text-right">Sisa</th>
-              <th className="text-right">%</th>
+              <th className="px-1">Tanggal</th>
+              <th className="px-1 text-right">PP</th>
+              <th className="px-1 text-right">WHU</th>
+              <th className="px-1 text-right">Sisa</th>
+              <th className="px-1 text-right">%</th>
             </tr>
           </thead>
           <tbody>
@@ -126,30 +126,30 @@ function PanelCard({ panel }: { panel: WhuPanel }) {
                   title={`${wdFull(d.date)}, ${dayLabel(d.date)}`}
                 >
                   <td
-                    className="px-2"
+                    className="px-1"
                     style={weekStart ? { borderTop: "2px solid #cbd5e1" } : undefined}
                   >
-                    <span className="mr-1 text-[10px] font-semibold text-slate-400">
+                    <span className="mr-0.5 inline-block w-[20px] text-[9px] font-semibold text-slate-400">
                       {wdLabel(d.date)}
                     </span>
                     <span className={weekend ? "font-semibold text-amber-700" : ""}>
                       {dayLabel(d.date)}
                     </span>
                   </td>
-                  <td className="px-2 text-right" style={weekStart ? { borderTop: "2px solid #cbd5e1" } : undefined}>
+                  <td className="px-1 text-right" style={weekStart ? { borderTop: "2px solid #cbd5e1" } : undefined}>
                     {d.cap > 0 ? fmtInt(d.cap) : "—"}
                   </td>
-                  <td className="px-2 text-right" style={weekStart ? { borderTop: "2px solid #cbd5e1" } : undefined}>
+                  <td className="px-1 text-right" style={weekStart ? { borderTop: "2px solid #cbd5e1" } : undefined}>
                     {fmtInt(d.whu)}
                   </td>
                   <td
-                    className={`px-2 text-right ${d.sisa < 0 ? "font-semibold text-rose-600" : "text-slate-600"}`}
+                    className={`px-1 text-right ${d.sisa < 0 ? "font-semibold text-rose-600" : "text-slate-600"}`}
                     style={weekStart ? { borderTop: "2px solid #cbd5e1" } : undefined}
                   >
                     {fmtInt(d.sisa)}
                   </td>
-                  <td className="px-2 text-right" style={weekStart ? { borderTop: "2px solid #cbd5e1" } : undefined}>
-                    <span className={`inline-block min-w-[46px] rounded px-1.5 py-0.5 text-[11px] ${pctClass(d.pct)}`}>
+                  <td className="px-1 text-right" style={weekStart ? { borderTop: "2px solid #cbd5e1" } : undefined}>
+                    <span className={`inline-block min-w-[38px] rounded px-1 py-0.5 text-[10px] ${pctClass(d.pct)}`}>
                       {d.pct !== null ? fmtPct(d.pct) : "—"}
                     </span>
                   </td>
@@ -172,7 +172,7 @@ function PanelCard({ panel }: { panel: WhuPanel }) {
                 {fmt(panel.avgSisa, 1)}
               </td>
               <td className={FOOT_NUM} style={{ background: c.to }}>
-                <span className={`inline-block min-w-[46px] rounded px-1.5 py-0.5 ${pctClass(panel.avgPct)}`}>
+                <span className={`inline-block min-w-[38px] rounded px-1 py-0.5 text-[10px] ${pctClass(panel.avgPct)}`}>
                   {panel.avgPct !== null ? fmtPct(panel.avgPct) : "—"}
                 </span>
               </td>
@@ -187,7 +187,7 @@ function PanelCard({ panel }: { panel: WhuPanel }) {
 /** Grid kartu bulanan semua gudang. */
 export function MonthlyWhuPanels({ panels }: { panels: WhuPanel[] }) {
   return (
-    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
+    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
       {panels.map((p) => (
         <PanelCard key={p.code} panel={p} />
       ))}

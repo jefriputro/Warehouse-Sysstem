@@ -1,7 +1,7 @@
 import { query } from "@/lib/db";
 import { fmtInt, todayISO } from "@/lib/format";
-import { getCapacityConfig } from "@/lib/queries";
-import { WhuDailyForm, type WhuFormRow, type PlanInMap } from "@/components/WhuDailyForm";
+import { getCapacityConfig, getLastWhuDate } from "@/lib/queries";
+import { WhuDailyForm, type WhuFormRow, type PlanInMap, type PlanOutMap } from "@/components/WhuDailyForm";
 import { CapacityEditor } from "@/components/CapacityEditor";
 import { pctClass } from "@/components/Stat";
 import { AnimatedPct } from "@/components/AnimatedPct";
@@ -11,7 +11,7 @@ const s = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 export default async function WhuPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
-  const date = s(sp.date) ?? todayISO();
+  const date = s(sp.date) ?? (await getLastWhuDate()) ?? todayISO();
 
   const [{ date: minDate }, { date: maxDate }] = await Promise.all([
     query<{ date: string }>(`SELECT to_char(MIN(date),'YYYY-MM-DD') AS date FROM whu_daily`),
@@ -114,6 +114,35 @@ export default async function WhuPage({ searchParams }: { searchParams: Promise<
     };
   }
 
+  // Plan Out Interbranch dihitung otomatis dari tabel outgoing untuk tanggal ini.
+  // Hanya Order Nbr berawalan "SC" yang dihitung ("SO" dikecualikan), lalu
+  // dipetakan ke lokasi WHU. Angka di belakang koma dihitung 1 (CEIL) per tanggal.
+  const planOutRows = await query<{ location_code: string; interbranch: string | null }>(
+    `WITH mapped AS (
+       SELECT CASE
+                WHEN o.warehouse = 'SDA-CT' AND o.tipe_storage = 'DRY'    THEN 'DRY_AB'
+                WHEN o.warehouse = 'SDA-CT' AND o.tipe_storage IN ('CHILL','CHIL') THEN 'COKLAT'
+                WHEN o.warehouse = 'SDA-CT' AND o.tipe_storage = 'FROZEN' THEN 'CS1'
+                WHEN o.warehouse = 'SDA-PL' AND o.tipe_storage = 'DRY'    THEN 'F11'
+                WHEN o.warehouse = 'SDA-SC' AND o.tipe_storage = 'DRY'    THEN 'E42'
+              END AS location_code,
+              o.qty_pallet
+         FROM outgoing o
+        WHERE o.date = $1 AND o.order_nbr LIKE 'SC%'
+     )
+     SELECT location_code, CEIL(SUM(qty_pallet))::float8 AS interbranch
+       FROM mapped
+      WHERE location_code IS NOT NULL
+      GROUP BY location_code`,
+    [date],
+  );
+  // Lokasi WHU yang menerima Plan Out Interbranch otomatis (hasil pemetaan outgoing).
+  const planOut: PlanOutMap = {};
+  for (const loc of MAPPED_LOCATIONS) planOut[loc] = 0;
+  for (const r of planOutRows) {
+    planOut[r.location_code] = r.interbranch === null ? 0 : Number(r.interbranch);
+  }
+
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
@@ -156,7 +185,7 @@ export default async function WhuPage({ searchParams }: { searchParams: Promise<
         })}
       </section>
 
-      <WhuDailyForm date={date} rows={rows} planIn={planIn} />
+      <WhuDailyForm date={date} rows={rows} planIn={planIn} planOut={planOut} />
 
       <CapacityEditor rows={capacities} />
     </div>
